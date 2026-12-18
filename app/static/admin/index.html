@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>灵桥 · 天猫精灵大模型技能网关</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2338bdf8'/%3E%3Cstop offset='1' stop-color='%23818cf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M14 34c6-10 10-10 16 0s10 10 16 0M14 24c6-10 10-10 16 0s10 10 16 0' fill='none' stroke='%2306101f' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/admin/assets/style.css">
+</head>
+<body>
+
+  <!-- 登录视图 -->
+  <div id="loginView" class="auth-shell hidden">
+    <div class="auth-glow"></div>
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark large" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="34" height="34"><path d="M12 35c6.5-11 11-11 17.5 0s11 11 17.5 0M12 24c6.5-11 11-11 17.5 0s11 11 17.5 0" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <div class="auth-title">灵桥 <span>GenieBridge</span></div>
+          <div class="auth-sub">天猫精灵大模型技能网关 · 管理后台</div>
+        </div>
+      </div>
+      <form id="loginForm" autocomplete="off" novalidate>
+        <div class="field">
+          <label for="loginUser">管理员账号</label>
+          <input id="loginUser" name="username" type="text" maxlength="80" placeholder="由 ADMIN_USERNAME 注入" required autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="loginPass">登录密码</label>
+          <input id="loginPass" name="password" type="password" maxlength="200" placeholder="由 ADMIN_PASSWORD 注入" required autocomplete="current-password">
+        </div>
+        <div id="loginError" class="form-error hidden" role="alert"></div>
+        <button id="loginBtn" class="btn primary block" type="submit">进入控制台</button>
+      </form>
+      <p class="auth-note">管理员凭据与会话密钥仅通过环境变量注入，不在前端存储或展示；登录态使用 HttpOnly 签名 Cookie。</p>
+    </div>
+  </div>
+
+  <!-- 应用视图 -->
+  <div id="appView" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="22" height="22"><path d="M12 35c6.5-11 11-11 17.5 0s11 11 17.5 0M12 24c6.5-11 11-11 17.5 0s11 11 17.5 0" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round"/></svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">灵桥</div>
+          <div class="brand-sub">GenieBridge · 天猫精灵大模型技能网关</div>
+        </div>
+      </div>
+      <nav class="tabs" id="tabs" aria-label="主导航">
+        <button class="tab active" data-tab="overview" type="button">概览</button>
+        <button class="tab" data-tab="providers" type="button">模型 API</button>
+        <button class="tab" data-tab="routing" type="button">路由与提示词</button>
+        <button class="tab" data-tab="logs" type="button">调用日志</button>
+      </nav>
+      <div class="user-area">
+        <span class="env-chip" id="envChip">production</span>
+        <span class="user-name" id="userName"></span>
+        <button class="btn ghost small" id="logoutBtn" type="button">退出</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- 概览 -->
+      <section class="panel active" id="panel-overview">
+        <div class="hero card">
+          <div class="hero-main">
+            <div class="eyebrow">自定义技能 · 请求协议 2.0 · 自建 Web Service</div>
+            <h1>让天猫精灵的每个语音意图，<br>都由大模型即时作答</h1>
+            <p class="hero-desc">接收平台 Webhook 回调，解析意图与用户语句，按技能路由到指定的大模型 API，并在 2 秒约束内返回符合协议 2.0 的语音回复；超时或异常自动切换为固定降级话术，避免用户听到"服务异常"。</p>
+            <div class="pills">
+              <span class="pill">协议 2.0</span>
+              <span class="pill">≤ 2 秒响应</span>
+              <span class="pill">requests 幂等</span>
+              <span class="pill">AES-256-GCM 密钥加密</span>
+              <span class="pill" id="pillLogRetention">日志保留 3 天</span>
+            </div>
+          </div>
+          <div class="endpoint-box">
+            <div class="endpoint-meta">
+              <span class="endpoint-label">Webhook 回调地址（配置到平台"自建 Web Service"）</span>
+              <code id="webhookUrl">…</code>
+            </div>
+            <button class="btn primary small" id="copyWebhookBtn" type="button">复制地址</button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat card">
+            <div class="stat-label">已启用模型 API</div>
+            <div class="stat-value"><span id="statProvidersEnabled">—</span><span class="stat-unit" id="statProvidersTotal">/ —</span></div>
+            <div class="stat-sub">OpenAI 兼容接口</div>
+          </div>
+          <div class="stat card">
+            <div class="stat-label">近 24 小时调用</div>
+            <div class="stat-value" id="statCalls">—</div>
+            <div class="stat-sub" id="statCallsSub">含降级与异常</div>
+          </div>
+          <div class="stat card">
+            <div class="stat-label">模型直答成功率</div>
+            <div class="stat-value" id="statSuccessRate">—</div>
+            <div class="stat-sub" id="statSuccessSub">成功 / 总调用</div>
+          </div>
+          <div class="stat card">
+            <div class="stat-label">平均响应耗时</div>
+            <div class="stat-value"><span id="statLatency">—</span><span class="stat-unit">ms</span></div>
+            <div class="stat-sub" id="statLatencySub">预算 1500 ms</div>
+          </div>
+          <div class="stat card">
+            <div class="stat-label">近 24 小时 Tokens</div>
+            <div class="stat-value" id="statTokens">—</div>
+            <div class="stat-sub">来自模型 usage 字段</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card pad">
+            <h2 class="card-title">接入步骤</h2>
+            <ol class="steps">
+              <li><strong>创建自定义技能</strong><span>在 iap.aligenie.com 创建语音技能并配置意图与语料；天猫精灵会将识别后的语句 POST 到本网关。</span></li>
+              <li><strong>配置自建 Web Service</strong><span>在"后端服务 → 服务部署"选择自建 Web Service，回调 URL 填写上方 Webhook 地址（路径 <code>/skill/webhook</code>）。</span></li>
+              <li><strong>放置认证文件</strong><span>从平台下载技能认证文件（<code>&lt;hash&gt;.txt</code>），放到服务器 <code>DATA_DIR/aligenie/</code> 目录并确保可访问；平台会回源校验 <code>/aligenie/&lt;文件名&gt;</code>。</span></li>
+              <li><strong>接入模型并设置路由</strong><span>在"模型 API"添加 Agnes 等 OpenAI 兼容服务；在"路由与提示词"设为默认模型，或按技能 ID 单独路由。</span></li>
+            </ol>
+          </div>
+          <div class="card pad">
+            <h2 class="card-title">运行策略</h2>
+            <ul class="policy-list">
+              <li><div><span>请求超时预算</span><strong id="policyTimeout">—</strong></div><p>单次模型调用超时；网关整体硬截止 <span id="policyDeadline">—</span>，超时立即返回降级话术。</p></li>
+              <li><div><span>降级处理</span><strong>固定话术 · returnCode 0</strong></div><p id="policyFallback">—</p></li>
+              <li><div><span>幂等保护</span><strong>requestId 缓存 10 分钟</strong></div><p>平台 2 秒超时会重试一次；同一 requestId 仅调用模型一次，重试直接复用结果。</p></li>
+              <li><div><span>多轮上下文</span><strong id="policyContext">—</strong></div><p>按 sessionId 保存最近对话；全局一份系统提示词，回复自动清理 Markdown 并限制字数。</p></li>
+              <li><div><span>调用日志</span><strong id="policyRetention">—</strong></div><p>仅记录元数据与摘要，不含密钥与完整请求体；到期自动清理。</p></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout">
+          <span class="callout-dot"></span>
+          <p><strong>关于天猫精灵 accessKeyId / accessKeySecret：</strong>Webhook 入站回调不使用 AK/SK 验签（平台仅做认证文件回源校验，可选 RSA 鉴权）。AK/SK（控制台"后端服务 → 能力权限管理"中的 Client ID / Secret）仅用于你主动调用天猫精灵云端 OpenAPI，本网关当前不调用，因此无需配置；如后续接入，请通过环境变量注入。</p>
+        </div>
+      </section>
+
+      <!-- 模型 API -->
+      <section class="panel" id="panel-providers">
+        <div class="section-head">
+          <div>
+            <h2>模型 API</h2>
+            <p class="sub">管理 OpenAI 兼容的大模型服务（如 Agnes AI）。API 密钥以 AES-256-GCM 加密后落库，接口与页面只返回末 4 位掩码。</p>
+          </div>
+          <button class="btn primary" id="addProviderBtn" type="button">＋ 新增模型 API</button>
+        </div>
+        <div class="table-card">
+          <table>
+            <thead>
+              <tr>
+                <th style="min-width:150px">名称</th>
+                <th style="min-width:230px">接口地址与模型</th>
+                <th>API 密钥</th>
+                <th>模型参数</th>
+                <th>超时</th>
+                <th>状态</th>
+                <th class="col-actions">操作</th>
+              </tr>
+            </thead>
+            <tbody id="providersBody"></tbody>
+          </table>
+          <div id="providersEmpty" class="empty hidden">
+            <div class="empty-title">还没有配置模型 API</div>
+            <p>点击右上角"新增模型 API"，填入 OpenAI 兼容接口地址与密钥即可开始。示例：Base URL <code>https://apihub.agnes-ai.com/v1</code>，鉴权方式 <code>Authorization: Bearer &lt;API Key&gt;</code>。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 路由与提示词 -->
+      <section class="panel" id="panel-routing">
+        <div class="section-head">
+          <div>
+            <h2>路由与提示词</h2>
+            <p class="sub">设置全局默认模型、系统提示词与回复限制；如需为特定技能指定不同模型，可添加技能级路由（优先于默认模型）。</p>
+          </div>
+        </div>
+        <div class="two-col routing-grid">
+          <div class="card pad">
+            <h3 class="card-title">全局默认与系统提示词</h3>
+            <form id="settingsForm" autocomplete="off">
+              <div class="field">
+                <label for="setDefaultProvider">默认模型 API</label>
+                <select id="setDefaultProvider"></select>
+                <div class="hint">未设置或所选模型停用时，技能请求将直接返回降级话术。</div>
+              </div>
+              <div class="field">
+                <label for="setSystemPrompt">系统提示词 <span class="label-note">全局一份，所有技能共用</span></label>
+                <textarea id="setSystemPrompt" rows="4" maxlength="4000" placeholder="定义助手的角色、语气与输出约束"></textarea>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="setMaxChars">回复字数上限</label>
+                  <input id="setMaxChars" type="number" min="20" max="100" step="1" inputmode="numeric">
+                  <div class="hint">20–100 字，超出自动截断</div>
+                </div>
+                <div class="field">
+                  <label for="setContextTurns">多轮上下文轮数</label>
+                  <input id="setContextTurns" type="number" min="1" max="10" step="1" inputmode="numeric">
+                  <div class="hint">按 sessionId 记忆最近 N 轮</div>
+                </div>
+              </div>
+              <div class="field">
+                <label for="setFallbackReply">降级话术</label>
+                <input id="setFallbackReply" type="text" maxlength="100" placeholder="超时、模型异常或未配置模型时播报">
+                <div class="hint">建议 30 字以内、口语化；始终以 returnCode=0 返回，避免平台抛出"服务异常"。</div>
+              </div>
+              <div class="form-foot">
+                <button class="btn primary" id="saveSettingsBtn" type="submit">保存设置</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card pad">
+            <h3 class="card-title">技能级路由</h3>
+            <p class="sub small-sub">请求中的 <code>context.System.application.skillId</code> 命中下方规则且规则启用时，优先使用指定模型；否则回退默认模型。</p>
+            <form id="routeForm" class="inline-form" autocomplete="off">
+              <input id="routeSkillId" type="text" maxlength="64" placeholder="技能 ID（skillId）" required>
+              <select id="routeProvider" required></select>
+              <button class="btn" type="submit">添加</button>
+            </form>
+            <div class="table-card flat">
+              <table>
+                <thead>
+                  <tr><th>技能 ID</th><th>指定模型</th><th>状态</th><th class="col-actions">操作</th></tr>
+                </thead>
+                <tbody id="routesBody"></tbody>
+              </table>
+              <div id="routesEmpty" class="empty hidden">
+                <div class="empty-title">暂无技能级路由</div>
+                <p>所有技能将统一使用默认模型。技能 ID 可在请求日志的"技能 · 意图"列查看。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 调用日志 -->
+      <section class="panel" id="panel-logs">
+        <div class="section-head">
+          <div>
+            <h2>调用日志</h2>
+            <p class="sub">仅保留最近 <span id="logsRetention">3</span> 天，已自动脱敏，不记录密钥与完整请求体；展示每次回调的路由、耗时与模型 Token 用量。</p>
+          </div>
+          <div class="log-controls">
+            <div class="chips" id="logFilters" role="group" aria-label="状态筛选">
+              <button class="chip active" data-status="" type="button">全部</button>
+              <button class="chip" data-status="success" type="button">成功</button>
+              <button class="chip" data-status="fallback" type="button">降级</button>
+              <button class="chip" data-status="error" type="button">异常</button>
+            </div>
+            <button class="btn small" id="refreshLogsBtn" type="button">刷新</button>
+          </div>
+        </div>
+        <div class="table-card">
+          <table>
+            <thead>
+              <tr>
+                <th style="min-width:108px">时间</th>
+                <th>请求 ID</th>
+                <th style="min-width:150px">技能 · 意图</th>
+                <th style="min-width:130px">模型</th>
+                <th>状态</th>
+                <th>耗时</th>
+                <th>Tokens</th>
+                <th style="min-width:260px">请求 → 回复 / 错误</th>
+              </tr>
+            </thead>
+            <tbody id="logsBody"></tbody>
+          </table>
+          <div id="logsEmpty" class="empty hidden">
+            <div class="empty-title">暂无调用记录</div>
+            <p>当技能被触发（在线测试或真机唤醒）后，回调记录会显示在这里。</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-foot">
+      <span>灵桥 GenieBridge · 天猫精灵大模型技能网关</span>
+      <span>敏感配置仅通过环境变量注入 · 管理后台与技能回调同域提供</span>
+    </footer>
+  </div>
+
+  <!-- 模型 API 编辑弹窗 -->
+  <dialog id="providerDialog" class="modal">
+    <form id="providerForm" autocomplete="off" novalidate>
+      <div class="modal-head">
+        <h3 id="providerDialogTitle">新增模型 API</h3>
+        <button class="icon-btn" id="providerDialogClose" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="pName">名称 <span class="req">*</span></label>
+          <input id="pName" type="text" maxlength="60" placeholder="例如 Agnes AI" required>
+        </div>
+        <div class="field">
+          <label for="pModel">模型名称 <span class="req">*</span></label>
+          <input id="pModel" type="text" maxlength="120" placeholder="模型控制台中的模型 ID" required>
+        </div>
+        <div class="field span-2">
+          <label for="pBaseUrl">接口地址（Base URL） <span class="req">*</span></label>
+          <input id="pBaseUrl" type="url" maxlength="400" placeholder="https://apihub.agnes-ai.com/v1" required>
+          <div class="hint">OpenAI 兼容接口，请求路径为 <code>{Base URL}/chat/completions</code>，鉴权头 <code>Authorization: Bearer &lt;API Key&gt;</code>。</div>
+        </div>
+        <div class="field span-2">
+          <label for="pApiKey">API 密钥 <span class="req" id="pApiKeyReq">*</span></label>
+          <input id="pApiKey" type="password" maxlength="500" placeholder="仅写入时提交，加密存储、永不明文回显" autocomplete="new-password">
+          <div class="hint" id="pApiKeyHint">使用 AES-256-GCM 加密后落库；接口与页面仅显示末 4 位。</div>
+        </div>
+        <div class="field">
+          <label for="pTemperature">temperature</label>
+          <input id="pTemperature" type="number" min="0" max="2" step="0.1" placeholder="留空使用接口默认值">
+        </div>
+        <div class="field">
+          <label for="pTopP">top_p</label>
+          <input id="pTopP" type="number" min="0" max="1" step="0.05" placeholder="留空使用接口默认值">
+        </div>
+        <div class="field">
+          <label for="pMaxTokens">max_tokens</label>
+          <input id="pMaxTokens" type="number" min="1" max="8192" step="1" placeholder="例如 256（留空不传）">
+        </div>
+        <div class="field">
+          <label for="pTimeout">请求超时（毫秒）</label>
+          <input id="pTimeout" type="number" min="200" max="1800" step="50" placeholder="留空使用全局 1500">
+          <div class="hint">200–1800；平台硬限制 2 秒内响应，建议不超过 1500。</div>
+        </div>
+        <div class="field span-2">
+          <label for="pNotes">备注</label>
+          <input id="pNotes" type="text" maxlength="200" placeholder="可选，例如用途、计费账号说明">
+        </div>
+        <div class="field span-2">
+          <label class="check-line"><input id="pEnabled" type="checkbox" checked> 启用该模型 API</label>
+        </div>
+        <div id="providerError" class="form-error span-2 hidden" role="alert"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" id="providerCancelBtn" type="button">取消</button>
+        <button class="btn primary" id="providerSaveBtn" type="submit">保存模型 API</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/admin/assets/app.js"></script>
+</body>
+</html>
