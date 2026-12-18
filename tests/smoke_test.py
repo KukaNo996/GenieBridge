@@ -231,6 +231,7 @@ def main() -> None:
         check(last_call["payload"]["messages"][0] == {"role": "system", "content": "你是测试助手，只输出纯文本。"}, "注入全局系统提示词")
         check(last_call["payload"]["messages"][-1]["content"] == "今天天气怎么样", "用户语句透传正确")
         check(last_call["payload"].get("temperature") == 0.4 and last_call["payload"].get("max_tokens") == 128, "模型参数生效")
+        check(last_call["payload"].get("top_p") == 1.0, "未配置 top_p 时自动补协议默认值 1.0")
         check(str(last_call["payload"].get("user", "")).startswith("tg_"), "userOpenId 经假名化后传递")
 
         r = client.post("/skill/webhook", json=build_payload("帮我写首诗", request_id="req-002", skill_id="skill-route"))

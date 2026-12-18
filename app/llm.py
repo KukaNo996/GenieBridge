@@ -101,8 +101,9 @@ async def chat_completion(
     payload: dict[str, object] = {"model": model, "messages": messages, "stream": False}
     if temperature is not None:
         payload["temperature"] = temperature
-    if top_p is not None:
-        payload["top_p"] = top_p
+    # top_p：部分 OpenAI 兼容网关（如部分 DeepSeek 接入）将 top_p 视为必填，
+    # 未配置时发送协议默认值 1.0，避免 400 "top_p is invalid or missing"。
+    payload["top_p"] = 1.0 if top_p is None else top_p
     if max_tokens is not None:
         payload["max_tokens"] = max_tokens
     if user_ref:

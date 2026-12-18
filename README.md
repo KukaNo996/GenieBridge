@@ -163,7 +163,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
    - 接口地址：`https://apihub.agnes-ai.com/v1`（网关请求 `https://apihub.agnes-ai.com/v1/chat/completions`）
    - 模型名称：Agnes 控制台开通的对话模型 ID（`agnes-image-2.x` / `agnes-video-v2.0` 是图像/视频模型，不是对话模型；请填写实际用于文本对话的模型名）
    - API 密钥：仅提交一次，保存后页面只显示 `••••••••` + 末 4 位
-   - 可选参数：`temperature`、`top_p`、`max_tokens`、超时（留空使用默认 1500 ms）
+   - 可选参数：`temperature`、`top_p`、`max_tokens`、超时（留空使用默认 1500 ms）；其中 `top_p` 留空时请求会自动补 `1.0`（兼容把 `top_p` 当必填的网关，如部分 DeepSeek 接入）
    - 列表行内「测试」会发送一条极短对话（后台诊断用 12 秒超时，不影响 Webhook 的 2 秒约束），返回连通结果与耗时
 2. **路由与提示词**：
    - 默认模型 API：未命中技能路由时使用；未设置/停用则返回降级话术
@@ -257,4 +257,4 @@ docker run --rm -p 8000:8000 \
 | 调用日志保留 | 3 天 |
 | 降级话术 | 抱歉，我刚刚没想好怎么回答，请稍后再问我一次。 |
 | 默认系统提示词 | 你是天猫精灵的语音助手……控制在 80 个字以内；不使用 Markdown/列表/表情符号 |
-| 默认模型参数 | `temperature`/`top_p`/`max_tokens` 留空则不传，由模型接口使用自身默认值 |
+| 默认模型参数 | `temperature`、`max_tokens` 留空则不传；`top_p` 留空时为请求补协议默认值 `1.0`（避免上游返回 `top_p is invalid or missing`） |
